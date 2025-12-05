@@ -1,0 +1,548 @@
+openapi: 3.0.0
+info:
+  title: RAGFIN1 API
+  description: |
+    Real-time Competitive Intelligence API for Cross-Border Payments
+    
+    RAGFIN1 monitors exchange rates and fees from major remittance providers (Western Union, Wise, Intermex) across 16 Latin American countries in real-time.
+    
+    ## Features
+    - Real-time exchange rate monitoring
+    - Multi-provider comparison (Western Union, Wise, Intermex)
+    - 16 Latin American countries coverage
+    - Historical rate tracking
+    - Sub-second response times
+    - 3,215+ exchange records
+    
+    ## Use Cases
+    - Competitive pricing intelligence for remittance companies
+    - Market analysis and trend monitoring
+    - Automated price optimization
+    - Compliance and transparency reporting
+    
+    ## Authentication
+    All requests require an API key passed in the `X-API-Key` header.
+    
+  version: 2.0.0
+  contact:
+    name: RAGFIN1 API Support
+    email: ragfin1api@gmail.com
+    url: https://ragfin1.onrender.com
+  license:
+    name: Proprietary
+    url: https://ragfin1.onrender.com/terms
+
+servers:
+  - url: https://ragfin1.onrender.com/api/v1
+    description: Production server
+
+security:
+  - ApiKeyAuth: []
+
+paths:
+  /rates:
+    get:
+      summary: Get all exchange rates
+      description: Retrieve current exchange rates from all providers and countries
+      operationId: getAllRates
+      tags:
+        - Rates
+      parameters:
+        - name: country
+          in: query
+          description: Filter by country code (ISO 3166-1 alpha-2)
+          required: false
+          schema:
+            type: string
+            enum: [MX, CO, AR, BR, CL, PE, EC, GT, HN, SV, DO, CR, PA, PY, UY, BO]
+            example: MX
+        - name: provider
+          in: query
+          description: Filter by remittance provider
+          required: false
+          schema:
+            type: string
+            enum: [westernunion, wise, intermex]
+            example: westernunion
+        - name: currency
+          in: query
+          description: Filter by destination currency
+          required: false
+          schema:
+            type: string
+            example: MXN
+        - name: limit
+          in: query
+          description: Number of results to return (default 50, max 500)
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 50
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 48
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Rate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /rates/{provider}:
+    get:
+      summary: Get rates by provider
+      description: Retrieve exchange rates for a specific remittance provider
+      operationId: getRatesByProvider
+      tags:
+        - Rates
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          description: Remittance provider name
+          schema:
+            type: string
+            enum: [westernunion, wise, intermex]
+        - name: country
+          in: query
+          description: Filter by country code
+          required: false
+          schema:
+            type: string
+            enum: [MX, CO, AR, BR, CL, PE, EC, GT, HN, SV, DO, CR, PA, PY, UY, BO]
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  provider:
+                    type: string
+                    example: westernunion
+                  count:
+                    type: integer
+                    example: 16
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Rate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /rates/compare:
+    post:
+      summary: Compare rates across providers
+      description: Compare exchange rates for a specific amount and destination
+      operationId: compareRates
+      tags:
+        - Rates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - amount
+                - origin_currency
+                - destination_currency
+                - destination_country
+              properties:
+                amount:
+                  type: number
+                  format: double
+                  minimum: 1
+                  example: 1000
+                  description: Amount to send in origin currency
+                origin_currency:
+                  type: string
+                  example: USD
+                  description: Origin currency code
+                destination_currency:
+                  type: string
+                  example: MXN
+                  description: Destination currency code
+                destination_country:
+                  type: string
+                  example: MX
+                  description: Destination country code
+                providers:
+                  type: array
+                  items:
+                    type: string
+                    enum: [westernunion, wise, intermex]
+                  example: [westernunion, wise, intermex]
+                  description: Providers to compare (optional, defaults to all)
+      responses:
+        '200':
+          description: Comparison results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  query:
+                    type: object
+                    properties:
+                      amount:
+                        type: number
+                        example: 1000
+                      origin_currency:
+                        type: string
+                        example: USD
+                      destination_currency:
+                        type: string
+                        example: MXN
+                      destination_country:
+                        type: string
+                        example: MX
+                  comparison:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        provider:
+                          type: string
+                          example: wise
+                        exchange_rate:
+                          type: number
+                          format: double
+                          example: 19.8542
+                        fees:
+                          type: number
+                          format: double
+                          example: 8.50
+                        total_to_send:
+                          type: number
+                          format: double
+                          example: 1008.50
+                        recipient_gets:
+                          type: number
+                          format: double
+                          example: 19854.20
+                        effective_rate:
+                          type: number
+                          format: double
+                          example: 19.6856
+                        rank:
+                          type: integer
+                          example: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /rates/history:
+    get:
+      summary: Get historical rate data
+      description: Retrieve historical exchange rates for trend analysis
+      operationId: getHistoricalRates
+      tags:
+        - Rates
+      parameters:
+        - name: provider
+          in: query
+          required: true
+          description: Remittance provider
+          schema:
+            type: string
+            enum: [westernunion, wise, intermex]
+        - name: country
+          in: query
+          required: true
+          description: Destination country
+          schema:
+            type: string
+            enum: [MX, CO, AR, BR, CL, PE, EC, GT, HN, SV, DO, CR, PA, PY, UY, BO]
+        - name: start_date
+          in: query
+          required: false
+          description: Start date (YYYY-MM-DD)
+          schema:
+            type: string
+            format: date
+            example: "2024-11-01"
+        - name: end_date
+          in: query
+          required: false
+          description: End date (YYYY-MM-DD)
+          schema:
+            type: string
+            format: date
+            example: "2024-12-05"
+        - name: interval
+          in: query
+          required: false
+          description: Data aggregation interval
+          schema:
+            type: string
+            enum: [hourly, daily, weekly]
+            default: daily
+      responses:
+        '200':
+          description: Historical data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  provider:
+                    type: string
+                    example: westernunion
+                  country:
+                    type: string
+                    example: MX
+                  period:
+                    type: object
+                    properties:
+                      start:
+                        type: string
+                        format: date-time
+                      end:
+                        type: string
+                        format: date-time
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        timestamp:
+                          type: string
+                          format: date-time
+                        rate:
+                          type: number
+                          format: double
+                        fees:
+                          type: number
+                          format: double
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /countries:
+    get:
+      summary: Get supported countries
+      description: List all supported Latin American countries
+      operationId: getCountries
+      tags:
+        - Metadata
+      responses:
+        '200':
+          description: List of supported countries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 16
+                  countries:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code:
+                          type: string
+                          example: MX
+                        name:
+                          type: string
+                          example: Mexico
+                        currency:
+                          type: string
+                          example: MXN
+                        providers:
+                          type: array
+                          items:
+                            type: string
+                          example: [westernunion, wise, intermex]
+
+  /providers:
+    get:
+      summary: Get supported providers
+      description: List all supported remittance providers
+      operationId: getProviders
+      tags:
+        - Metadata
+      responses:
+        '200':
+          description: List of providers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 3
+                  providers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          example: westernunion
+                        name:
+                          type: string
+                          example: Western Union
+                        countries_covered:
+                          type: integer
+                          example: 16
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: API key for authentication. Contact ragfin1api@gmail.com to obtain your key.
+
+  schemas:
+    Rate:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "wu_mx_20241205_143022"
+        provider:
+          type: string
+          example: westernunion
+        origin_currency:
+          type: string
+          example: USD
+        destination_currency:
+          type: string
+          example: MXN
+        destination_country:
+          type: string
+          example: MX
+        exchange_rate:
+          type: number
+          format: double
+          example: 19.7845
+          description: Exchange rate from origin to destination currency
+        fees:
+          type: number
+          format: double
+          example: 5.00
+          description: Transfer fee in origin currency
+        timestamp:
+          type: string
+          format: date-time
+          example: "2024-12-05T14:30:22Z"
+          description: When this rate was captured
+        last_updated:
+          type: string
+          format: date-time
+          example: "2024-12-05T14:30:22Z"
+
+    Error:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: INVALID_REQUEST
+            message:
+              type: string
+              example: Missing required parameter 'country'
+            details:
+              type: string
+              example: "The 'country' parameter is required for this endpoint"
+
+  responses:
+    Unauthorized:
+      description: Unauthorized - Invalid or missing API key
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: UNAUTHORIZED
+              message: Invalid or missing API key
+              details: Please provide a valid API key in the X-API-Key header
+
+    BadRequest:
+      description: Bad Request - Invalid parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    NotFound:
+      description: Not Found - Resource does not exist
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    RateLimitExceeded:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            error:
+              code: RATE_LIMIT_EXCEEDED
+              message: API rate limit exceeded
+              details: You have exceeded your plan's rate limit. Please upgrade or wait before making more requests.
+
+    InternalServerError:
+      description: Internal Server Error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+tags:
+  - name: Rates
+    description: Exchange rate operations
+  - name: Metadata
+    description: API metadata and configuration
